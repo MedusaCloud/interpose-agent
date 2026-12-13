@@ -15,6 +15,14 @@ Entries that change a security guarantee are marked **[security]**.
 - Releases are published to PyPI from GitHub Actions with Trusted Publishing, and the wheel and sdist
   carry build-provenance attestations (`gh attestation verify`).
 
+### Documentation
+
+- The README opens with an animated demo and a 60-second quickstart that needs no real API key
+  (a throwaway token and httpbin.org). Install instructions use `pipx install interpose`.
+- The in-depth sections (dashboard, CLI, existing projects, wrapping tools, Windows service,
+  transports, limited executor, administrative API) moved unchanged to `docs/en/GUIDE.md` and
+  `docs/pt-br/GUIDE.md`.
+
 ## [0.2.0] - 2026-12-11
 
 ### Project
