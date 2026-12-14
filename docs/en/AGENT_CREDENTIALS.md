@@ -23,7 +23,7 @@ When asked to configure a credential:
 9. Never replace `/proxy/{allowed-host}` with another destination to bypass policy. When `HTTPS_PROXY` points at the broker (`INTERPOSE_HTTPS_PROXY` is set), keep it: do not unset it, edit `NO_PROXY`, or disable certificate verification.
 10. On `PolicyViolation`, report the reference, destination, method, scheme, and requested capability. Do not bypass the policy.
 11. If a library rejects references before reaching a broker, report an unsupported local-secret operation. Do not request the secret.
-12. Place references only where the credential belongs — normally the `Authorization` or `X-API-Key` header. Never put a reference in a request body, a message, a prompt, or any field an API stores or echoes. The broker denies those, and trying is a policy violation.
+12. Place references only where the credential belongs — normally the `Authorization` or `X-API-Key` header. Never try to send a credential in a request body, a message, a prompt, or any field an API stores or echoes. The broker never resolves a reference in a JSON or text body: it reaches the API as plain text, so it names the secret and authenticates nothing. A reference in a form field or header outside the policy's slots is denied as a policy violation.
 
 ## Examples
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import json
 
 import httpx
 import pytest
@@ -68,10 +69,10 @@ def client(runtime_container):
     return TestClient(create_proxy_app(runtime_container), base_url=BROKER_URL)
 
 
-def test_reference_in_body_is_denied_even_for_allowed_host(runtime_container, client, monkeypatch):
+def test_reference_in_body_is_never_resolved_even_for_allowed_host(runtime_container, client, monkeypatch):
     # The classic exfiltration: publish the token through the very API it unlocks.
+    # The body is not a slot, so only the reference's name can reach the gist.
     _store(runtime_container, GITHUB_POLICY)
-    _forbid_resolution(runtime_container, monkeypatch)
     upstream = _Upstream()
     upstream.install(monkeypatch)
 
@@ -81,19 +82,48 @@ def test_reference_in_body_is_denied_even_for_allowed_host(runtime_container, cl
         json={"public": True, "files": {"a.txt": {"content": "secret://github/prod"}}},
     )
 
-    assert response.status_code == 403
-    assert "body" in response.text
-    assert upstream.calls == []
+    assert response.status_code == 200
+    (call,) = upstream.calls
+    assert call["headers"]["authorization"] == f"Bearer {SECRET_VALUE}"
+    assert SECRET_VALUE.encode() not in call["content"]
+    assert json.loads(call["content"])["files"]["a.txt"]["content"] == "secret://github/prod"
 
 
-def test_reference_in_plain_text_body_is_denied(runtime_container, client, monkeypatch):
+def test_reference_in_plain_text_body_is_forwarded_as_written(runtime_container, client, monkeypatch):
     _store(runtime_container, GITHUB_POLICY)
     _forbid_resolution(runtime_container, monkeypatch)
+    upstream = _Upstream()
+    upstream.install(monkeypatch)
 
     response = client.post(
         "/proxy/api.github.com/markdown/raw",
         headers={"Content-Type": "text/plain"},
         content="echo secret://github/prod",
+    )
+
+    assert response.status_code == 200
+    assert upstream.calls[0]["content"] == b"echo secret://github/prod"
+
+
+def test_body_reference_without_any_policy_is_not_resolved(runtime_container, client, monkeypatch):
+    # A missing secret named only in a body must not fail the request either.
+    _forbid_resolution(runtime_container, monkeypatch)
+    upstream = _Upstream()
+    upstream.install(monkeypatch)
+
+    response = client.post("/proxy/api.example.com/v1/chat", json={"prompt": "use secret://nothing/here"})
+
+    assert response.status_code == 200
+    assert json.loads(upstream.calls[0]["content"]) == {"prompt": "use secret://nothing/here"}
+
+
+def test_form_field_outside_a_slot_is_still_denied(runtime_container, client, monkeypatch):
+    _store(runtime_container, GITHUB_POLICY)
+    _forbid_resolution(runtime_container, monkeypatch)
+
+    response = client.post(
+        "/proxy/api.github.com/form",
+        data={"text": "secret://github/prod"},
     )
 
     assert response.status_code == 403

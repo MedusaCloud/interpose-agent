@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -122,7 +124,7 @@ schemes:
     assert response.json() == {"echo": "[REDACTED]"}
     assert captured["url"] == "https://api.example.com/v1/resource"
     assert captured["headers"]["authorization"] == "Bearer real-secret-value"
-    assert captured["json"] == {"input": "hello"}
+    assert json.loads(captured["content"]) == {"input": "hello"}
     assert captured["client_options"]["trust_env"] is False
 
 

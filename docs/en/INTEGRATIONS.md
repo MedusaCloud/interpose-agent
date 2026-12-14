@@ -81,20 +81,15 @@ The skill can also come from the Claude Code plugin marketplace instead of
 /plugin install interpose --marketplace MedusaCloud/interpose-agent
 ```
 
-> **Gotcha: a policy for `api.anthropic.com` and `HTTPS_PROXY` together.** Claude Code's own model
-> traffic goes to `api.anthropic.com` through the session's `HTTPS_PROXY`. Once some policy allows
-> that host (because the app you are building calls Anthropic), the broker opens that traffic too.
-> The first model request whose conversation contains a `secret://` reference (the agent read a
-> `.env` file, ran `printenv`...) is then denied, and Claude Code stops with
-> `Failed to authenticate. API Error: 403 PolicyViolation`. Until the broker handles this case,
-> launch Claude Code without the transparent proxy:
->
-> ```bash
-> interpose run --no-https-proxy --profile session.yaml -- claude
-> ```
->
-> The base-URL variables and `$INTERPOSE_PROXY` keep working, which covers the SDKs. Only tools that
-> need `HTTPS_PROXY` (`gh`, `git` and some MCP servers) lose their credentials.
+> **A policy for `api.anthropic.com` and `HTTPS_PROXY` together.** Claude Code's own model traffic
+> goes to `api.anthropic.com` through the session's `HTTPS_PROXY`. Once some policy allows that host
+> (because the app you are building calls Anthropic), the broker opens that traffic too. It carries
+> Claude Code's own login, not a reference, so nothing is injected; references the conversation
+> quotes (the agent read a `.env` file, ran `printenv`...) travel as plain text and are never
+> resolved. Those responses are buffered rather than streamed, so long answers appear at once. To
+> keep Claude Code's traffic out of the broker, launch it with `--no-https-proxy`; the base-URL
+> variables and `$INTERPOSE_PROXY` keep working, and only tools that need `HTTPS_PROXY` (`gh`, `git`
+> and some MCP servers) lose their credentials.
 
 > **Do not name a reference `ANTHROPIC_API_KEY` in the profile you launch Claude Code with**,
 > unless you mean it. Claude Code reads that variable (and `ANTHROPIC_BASE_URL`) for its own login,
@@ -108,8 +103,8 @@ interpose run --profile session.yaml -- codex
 ```
 
 With a ChatGPT login, Codex's own traffic goes to `chatgpt.com`. No policy covers that host, so
-the broker tunnels it without reading it. The Claude Code gotcha above applies if you log Codex in
-with an API key *and* some policy allows `api.openai.com`. In that case, use `--no-https-proxy`.
+the broker tunnels it without reading it. If you log Codex in with an API key *and* some policy
+allows `api.openai.com`, the broker opens that traffic as described for Claude Code above.
 Codex's sandbox (`-s read-only`, `workspace-write`) may block network access for the commands it
 runs, broker calls included. Allow network access in its configuration for sessions that need it.
 

@@ -214,12 +214,14 @@ inject:
 ```
 
 **Where a reference may appear is part of the policy.** The broker records where each reference sits
-in a request — which header, which query or form field, or the body — and denies any occurrence
-outside the policy's `inject` slots *before* resolving it. Without this, an allowed host becomes an
-exfiltration channel: a reference placed in the body of a `POST api.github.com/gists` would be
-published by the very API it authenticates, and one placed in a chat message could be echoed back
-in a transformed form that exact-match redaction cannot catch. Use `query: key` or `form: token`
-entries for APIs that take the credential there.
+in a request — which header, which query or form field, or the body — and denies any header,
+query or form occurrence outside the policy's `inject` slots *before* resolving it. A JSON, text or
+multipart body is never a slot: a reference there is forwarded as written, unresolved, so the
+conversation an agent sends to its model may quote `secret://` names without failing. Without this,
+an allowed host becomes an exfiltration channel: a value substituted into the body of a
+`POST api.github.com/gists` would be published by the very API it authenticates, and one in a chat
+message could be echoed back in a transformed form that exact-match redaction cannot catch. Use
+`query: key` or `form: token` entries for APIs that take the credential there.
 
 ```bash
 interpose policy add openai-policy.yaml
@@ -388,7 +390,7 @@ contract as a reference document.
 | Per-project transport `http://127.0.0.1:9876/p/{project}/proxy/{host}/{path}` | Implemented — what `${INTERPOSE_PROXY}` produces |
 | External TLS origination (broker opens its own HTTPS connection) | Implemented |
 | Scheme-aware policy (insecure external HTTP denied by default) | Implemented |
-| Query, form, JSON body, and header substitution | Implemented |
+| Query, form, and header substitution (JSON and text bodies are never substituted) | Implemented |
 | `HTTPS_PROXY` on port `9877`: TLS opened by the broker for hosts a policy allows | Implemented — set by `interpose run` |
 | `HTTPS_PROXY` to hosts no policy allows | Unread tunnel: no credential can apply there |
 | `HTTP_PROXY` (absolute-form `http://`) | Implemented on port `9877` |

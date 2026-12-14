@@ -246,11 +246,14 @@ O caminho do broker para uma requisição, em ordem — a ordem *é* a proprieda
    URL-encoded ainda seja encontrada.
 5. **Avalia a política — antes de resolver.** Cada referência encontrada é checada contra a sua
    política quanto a esquema, método, host de destino, caminho e *local*: o header, campo de query,
-   campo de formulário ou corpo onde ela apareceu. Um local fora dos slots `inject` da política
-   (padrão: os headers `Authorization` e `X-API-Key`) é negado. Qualquer negação retorna `403`,
+   campo de formulário ou corpo onde ela apareceu. Um header, query ou campo de formulário fora dos
+   slots `inject` da política (padrão: os headers `Authorization` e `X-API-Key`) é negado. Um corpo
+   JSON, de texto ou multipart nunca é slot: as referências nele não são avaliadas nem resolvidas, e
+   seguem como foram escritas. Qualquer negação retorna `403`,
    grava um registro de auditoria, e o segredo nunca é decifrado.
 6. **Resolve e substitui.** Só agora o vault decifra. Os valores são substituídos nos headers, na
-   query e no corpo conforme o tipo de conteúdo, e recodificados com segurança.
+   query e nos campos de formulário, e recodificados com segurança; qualquer outro corpo segue byte
+   a byte.
 7. **Registra para mascaramento.** Cada valor resolvido entra no motor de mascaramento antes da
    chamada ao destino, para ser pego numa resposta ou num stack trace.
 8. **Chama o destino.** Uma conexão nova com `follow_redirects=False` e `trust_env=False`, para o

@@ -216,11 +216,14 @@ inject:
 
 **Onde uma referência pode aparecer faz parte da política.** O broker registra onde cada referência
 está numa requisição — qual header, qual campo de query ou de formulário, ou o corpo — e nega
-qualquer ocorrência fora dos slots `inject` da política *antes* de resolvê-la. Sem isso, um host
-permitido vira um canal de exfiltração: uma referência no corpo de um `POST api.github.com/gists`
-seria publicada pela própria API que ela autentica, e uma colocada numa mensagem de chat poderia ser
-ecoada de volta numa forma transformada que o mascaramento por valor exato não pega. Use entradas
-`query: key` ou `form: token` para APIs que recebem a credencial nesses lugares.
+qualquer ocorrência em header, query ou formulário fora dos slots `inject` da política *antes* de
+resolvê-la. Um corpo JSON, de texto ou multipart nunca é slot: uma referência ali segue como foi
+escrita, sem ser resolvida, então a conversa que um agente manda ao seu modelo pode citar nomes
+`secret://` sem falhar. Sem isso, um host permitido vira um canal de exfiltração: um valor
+substituído no corpo de um `POST api.github.com/gists` seria publicado pela própria API que ele
+autentica, e um numa mensagem de chat poderia ser ecoado de volta numa forma transformada que o
+mascaramento por valor exato não pega. Use entradas `query: key` ou `form: token` para APIs que
+recebem a credencial nesses lugares.
 
 ```bash
 interpose policy add openai-policy.yaml
@@ -397,7 +400,7 @@ documento de referência.
 | Transporte por projeto `http://127.0.0.1:9876/p/{projeto}/proxy/{host}/{path}` | Implementado — é o que `${INTERPOSE_PROXY}` gera |
 | TLS externo iniciado pelo broker (ele abre a própria conexão HTTPS) | Implementado |
 | Política com esquema (HTTP externo inseguro negado por padrão) | Implementado |
-| Substituição em query, formulário, corpo JSON e headers | Implementado |
+| Substituição em query, formulário e headers (corpos JSON e de texto nunca são substituídos) | Implementado |
 | `HTTPS_PROXY` na porta `9877`: TLS aberto pelo broker para hosts que uma política permite | Implementado — definido pelo `interpose run` |
 | `HTTPS_PROXY` para hosts que nenhuma política permite | Túnel não lido: nenhuma credencial se aplica ali |
 | `HTTP_PROXY` (forma absoluta `http://`) | Implementado na porta `9877` |

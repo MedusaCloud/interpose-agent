@@ -27,7 +27,7 @@ Quando for pedido para configurar uma credencial:
 9. Nunca troque `/proxy/{host-permitido}` por outro destino para contornar a política. Quando o `HTTPS_PROXY` aponta para o broker (`INTERPOSE_HTTPS_PROXY` está definido), mantenha-o: não o remova, não edite o `NO_PROXY` e não desligue a verificação de certificados.
 10. Em caso de `PolicyViolation`, informe a referência, o destino, o método, o esquema e a capacidade pedida. Não contorne a política.
 11. Se uma biblioteca rejeitar referências antes de chegar a um broker, informe que é uma operação com segredo local não suportada. Não peça o segredo.
-12. Coloque referências só onde a credencial pertence — normalmente no header `Authorization` ou `X-API-Key`. Nunca coloque uma referência no corpo de uma requisição, numa mensagem, num prompt ou em qualquer campo que uma API armazene ou ecoe. O broker nega esses casos, e tentar é uma violação de política.
+12. Coloque referências só onde a credencial pertence — normalmente no header `Authorization` ou `X-API-Key`. Nunca tente mandar uma credencial no corpo de uma requisição, numa mensagem, num prompt ou em qualquer campo que uma API armazene ou ecoe. O broker nunca resolve uma referência num corpo JSON ou de texto: ela chega à API como texto puro, então só dá o nome do segredo e não autentica nada. Uma referência num campo de formulário ou header fora dos slots da política é negada como violação de política.
 
 ## Exemplos
 
