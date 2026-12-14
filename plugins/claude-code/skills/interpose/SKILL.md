@@ -84,7 +84,8 @@ such as `secret://stripe/test`, and to allow the API host in a policy. Then use 
 - read, copy or decrypt the Interpose vault, `master.key`, `runtime.db`, `%ProgramData%\Interpose`,
   or `~/.interpose`; read `control.token` or call the broker's `/control/` routes;
 - ask for, guess, hardcode or invent a real key, or replace a reference with `****` or a fake token;
-- put a reference in a request body, a chat message, a prompt, or any field an API stores or echoes;
+- try to send a credential in a request body, a chat message, a prompt, or any field an API stores or
+  echoes (a reference in a JSON or text body is never resolved: it reaches the API as plain text);
 - bypass the broker (unset `HTTPS_PROXY`, open raw sockets), or change `/proxy/<host>` to another
   host to get around a policy;
 - change policies, open the dashboard yourself, elevate privileges, or disable Interpose.

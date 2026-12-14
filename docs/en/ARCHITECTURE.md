@@ -242,11 +242,12 @@ The broker's path for a single request, in order — the order *is* the security
    still found.
 5. **Evaluate policy — before resolution.** Every discovered reference is checked against its policy
    for scheme, method, destination host, path, and *location*: the header, query field, form field,
-   or body it was found in. A location outside the policy's `inject` slots (default: the
-   `Authorization` and `X-API-Key` headers) is denied. Any denial returns `403`, writes an audit
+   or body it was found in. A header, query or form location outside the policy's `inject` slots
+   (default: the `Authorization` and `X-API-Key` headers) is denied. A JSON, text or multipart body
+   is never a slot: its references are not evaluated, not resolved, and travel as written. Any denial returns `403`, writes an audit
    record, and the secret is never decrypted.
 6. **Resolve and substitute.** Only now does the vault decrypt. Values are substituted into headers,
-   query parameters, and the body according to content type, then re-encoded safely.
+   query parameters, and form fields, then re-encoded safely; any other body is sent byte for byte.
 7. **Register for redaction.** Every resolved value is added to the redaction engine before the
    upstream call, so it can be caught in a response or an error trace.
 8. **Call upstream.** A new connection with `follow_redirects=False` and `trust_env=False`, so the

@@ -39,6 +39,13 @@ Entries that change a security guarantee are marked **[security]**.
 
 ### Fixed
 
+- **[security]** A reference in a JSON, text or multipart request body is no longer a reason to
+  deny the request: no policy can name a slot there, so the broker never resolves it and forwards
+  it as written. The conversation an agent sends to its model may quote `secret://` names, and
+  with a policy for `api.anthropic.com` Claude Code's own requests were denied with
+  `403 PolicyViolation` as soon as it read a `.env` file or ran `printenv`. Values still never
+  reach a body; references in headers, query strings or form fields outside the policy's slots are
+  still denied, and the audit record lists the unresolved body references.
 - **[security]** A request addressed to the broker itself (`curl http://127.0.0.1:9876/health`)
   was forwarded to the broker again and again until it ran out of sockets, which any local process
   could use to take the broker down. It now answers `404` with how to address an API, and every

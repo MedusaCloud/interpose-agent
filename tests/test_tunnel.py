@@ -134,9 +134,9 @@ def test_policy_still_applies_inside_the_tunnel(runtime_container, tmp_path):
         upstream, _, broker_ca, tunnel, port = await _environment(runtime_container, tmp_path)
         try:
             async with _client(port, broker_ca.certificate_file) as client:
-                # A body is not an injection slot: the allowed API could echo or publish it.
-                return upstream, await client.post(
-                    f"https://localhost:{upstream.port}/gists", json={"content": REF}
+                # An undeclared header is not an injection slot: the API could echo it.
+                return upstream, await client.get(
+                    f"https://localhost:{upstream.port}/user", headers={"X-Echo-Me": REF}
                 )
         finally:
             await tunnel.close()
@@ -146,6 +146,26 @@ def test_policy_still_applies_inside_the_tunnel(runtime_container, tmp_path):
     assert response.status_code == 403
     assert "PolicyViolation" in response.text
     assert upstream.requests == []
+
+
+def test_reference_in_a_body_crosses_the_tunnel_unresolved(runtime_container, tmp_path):
+    # An agent's own model traffic carries its conversation, which quotes references.
+    async def scenario():
+        upstream, _, broker_ca, tunnel, port = await _environment(runtime_container, tmp_path)
+        try:
+            async with _client(port, broker_ca.certificate_file) as client:
+                return upstream, await client.post(
+                    f"https://localhost:{upstream.port}/v1/messages",
+                    json={"messages": [{"role": "user", "content": f"printenv says {REF}"}]},
+                )
+        finally:
+            await tunnel.close()
+            await upstream.close()
+
+    upstream, response = asyncio.run(scenario())
+    assert response.status_code == 200
+    body = json.loads(upstream.requests[0]["body"])
+    assert body["messages"][0]["content"] == f"printenv says {REF}"
 
 
 def test_host_without_policy_is_tunnelled_unread(runtime_container, tmp_path):

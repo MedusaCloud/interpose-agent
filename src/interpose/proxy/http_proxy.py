@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import ipaddress
-import json
 import re
 import time
 from dataclasses import dataclass
@@ -343,25 +342,16 @@ def create_proxy_app(container: RuntimeContainer | None = None, *, upstream_veri
         outbound_headers = _filtered_headers(header_values)
         query_text = target.query
         query_pairs = parse_qsl(query_text, keep_blank_values=True) if query_text else []
-        body_for_discovery: Any = body_text
-        if raw_body and "application/json" in content_type:
-            try:
-                body_for_discovery = json.loads(body_text)
-            except json.JSONDecodeError:
-                body_for_discovery = body_text
-        elif raw_body and "application/x-www-form-urlencoded" in content_type:
-            body_for_discovery = parse_qsl(body_text, keep_blank_values=True)
-        payload_for_discovery = {
-            "headers": outbound_headers,
-            "body": body_for_discovery,
-            "query": query_pairs,
-        }
-        references = collect_secret_references(payload_for_discovery)
+        form_body = bool(raw_body) and "application/x-www-form-urlencoded" in content_type
+        body_for_discovery: Any = parse_qsl(body_text, keep_blank_values=True) if form_body else body_text
         located = _located_references(
             outbound_headers,
             query_pairs,
             body_for_discovery,
-            form_body=bool(raw_body) and "application/x-www-form-urlencoded" in content_type,
+            form_body=form_body,
+        )
+        references = list(
+            {ref.canonical: ref for ref, location in located if location.kind != "body"}.values()
         )
         destination = DestinationContext(
             host=target.host,
@@ -371,7 +361,14 @@ def create_proxy_app(container: RuntimeContainer | None = None, *, upstream_veri
             path=target.path,
         )
 
+        # A JSON, text or multipart body is never resolved: no policy can name a slot
+        # in it. A reference there is only the name of a secret (a prompt that quotes
+        # `printenv`, a conversation an agent sends to its model), so it is forwarded
+        # as written instead of failing the whole request. Form fields stay slots.
+        literal_in_body = sorted({ref.canonical for ref, location in located if location.kind == "body"})
         for reference, location in located:
+            if location.kind == "body":
+                continue
             decision = policy_engine.evaluate(reference, destination, location=location)
             if not decision.allowed:
                 runtime.audit_logger.record(
@@ -406,23 +403,19 @@ def create_proxy_app(container: RuntimeContainer | None = None, *, upstream_veri
             if is_loopback_authority(target.host):
                 resolved_headers[_LOOP_HEADER] = "1"
 
-            request_content: Any = None
-            request_json: Any = None
-            if raw_body:
-                if "application/json" in content_type:
-                    if isinstance(body_for_discovery, (dict, list)):
-                        request_json = substitution.substitute(body_for_discovery).value
-                    else:
-                        request_content = substitution.substitute(body_text).value.encode("utf-8")
-                elif "application/x-www-form-urlencoded" in content_type:
-                    resolved_form = substitution.substitute(body_for_discovery).value
-                    request_content = urlencode(resolved_form).encode("utf-8")
-                else:
-                    request_content = substitution.substitute(body_text).value.encode("utf-8")
+            request_content: Any = raw_body or None
+            if form_body:
+                resolved_form = substitution.substitute(body_for_discovery).value
+                request_content = urlencode(resolved_form).encode("utf-8")
 
+            payload_for_resolution = {
+                "headers": outbound_headers,
+                "query": query_pairs,
+                "body": body_for_discovery if form_body else None,
+            }
             resolved_values = [
                 resolution.value
-                for resolution in substitution.substitute(payload_for_discovery).resolutions
+                for resolution in substitution.substitute(payload_for_resolution).resolutions
             ]
             runtime.redaction_engine.register_many(resolved_values)
         except SecretNotFound as exc:
@@ -448,7 +441,6 @@ def create_proxy_app(container: RuntimeContainer | None = None, *, upstream_veri
                     upstream_url,
                     headers=resolved_headers,
                     content=request_content,
-                    json=request_json,
                 )
         except Exception as exc:
             return Response(content=runtime.redaction_engine.redact(str(exc)), status_code=502)
@@ -489,6 +481,7 @@ def create_proxy_app(container: RuntimeContainer | None = None, *, upstream_veri
                 "query_parameter_count": len(query_pairs),
                 "text_mode": text_mode,
                 "transport": request.scope.get("interpose.transport", "broker"),
+                "unresolved_body_references": literal_in_body,
             },
         )
         return Response(
