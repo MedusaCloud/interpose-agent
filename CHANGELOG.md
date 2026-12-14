@@ -10,6 +10,8 @@ Entries that change a security guarantee are marked **[security]**.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-14
+
 ### Project
 
 - Releases are published to PyPI from GitHub Actions with Trusted Publishing, and the wheel and sdist
@@ -273,6 +275,7 @@ Initial implementation.
 - Administrative FastAPI application with no endpoint that returns a secret value.
 - `interpose-exec` limited compatibility mode for tools the broker cannot mediate.
 
-[Unreleased]: https://github.com/MedusaCloud/interpose-agent/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/MedusaCloud/interpose-agent/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/MedusaCloud/interpose-agent/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/MedusaCloud/interpose-agent/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/MedusaCloud/interpose-agent/releases/tag/v0.1.0
